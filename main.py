@@ -18,7 +18,7 @@ def root():
 def health():
     return { "status": "ok" }
 
-@app.get("/tasks")
+@app.get("/tasks",description="Retrieve all tasks")
 def get_tasks():
     return tasks
 
@@ -34,7 +34,7 @@ def get_task(id:int):
     }
 )
 
-@app.post("/tasks")
+@app.post("/tasks",description="Create a new task")
 def post_task(task: TaskCreate):
     if tasks:
         new_id = tasks[-1]["id"] + 1
@@ -50,7 +50,7 @@ class TaskUpdate(BaseModel):
     done : Optional[bool] = None
 
 
-@app.put("/tasks/{id}")
+@app.put("/tasks/{id}",description="Update task title or completion status")
 def update_task(id:int , task:TaskUpdate):
     for item in tasks :
         if item["id"] == id :
@@ -64,7 +64,7 @@ def update_task(id:int , task:TaskUpdate):
     return JSONResponse(status_code = 404 , content = {"error" : "Unknown id"})
 
 
-@app.delete("/tasks/{id}" , status_code = 204)
+@app.delete("/tasks/{id}" , status_code = 204 , description="Delete a task by id")
 def delete_task(id:int):
     for  index , item in enumerate(tasks) :
         if item["id"] == id :
