@@ -27,16 +27,16 @@ count = cursor.fetchone()[0]
 
 TASKS = [{"id" : 1, "title" : "studying quantum mechanics", "done" : False}, {"id" : 2, "title" : "playing football", "done" : False}, {"id" : 3, "title" : "watching my favourite movie", "done" : False}]
 
+def fix_task_format(row):
+    task = {
+        "id" : row[0],
+        "title" : row[1],
+        "done" : bool(row[2])
+    }
+    return task 
+
 def fix_output_format(rows):
-    tasks = [
-                {
-    
-                "id" : row[0],
-                "title" : row[1],
-                "done" : row[2]
-                } for row in rows
-            ]
-    return tasks
+    return [fix_task_format(row) for row in rows]
 
 
 if (count == 0):
@@ -71,8 +71,8 @@ def get_task(id:int):
     cursor.execute("SELECT * FROM tasks WHERE id = ?" , (id , ))
     row = cursor.fetchone()
     if (row) :
-        tasks = fix_output_format([row])[0]
-        return tasks
+        task = fix_task_format(row)
+        return task
     return JSONResponse(
     status_code=404,
     content={
@@ -82,13 +82,14 @@ def get_task(id:int):
 
 @app.post("/tasks",description="Create a new task")
 def post_task(task: TaskCreate):
-    if tasks:
-        new_id = tasks[-1]["id"] + 1
-    else:
-        new_id = 1
     if not task.title.strip(): return JSONResponse(status_code = 400 , content = {"error": "Title cannot be empty"})
-    new_task = {"id":new_id , "title" : task.title , "done":False}
-    tasks.append(new_task)
+    cursor.execute("""
+                INSERT INTO tasks(title , done)
+                VALUES (? , 0)
+                    """ , (task.title ,))
+    connection.commit()
+    cursor.execute("SELECT * FROM tasks WHERE id = ?" , (cursor.lastrowid,))
+    new_task = fix_task_format(cursor.fetchone())
     return JSONResponse(status_code = 201 , content = new_task)
 
 class TaskUpdate(BaseModel):
