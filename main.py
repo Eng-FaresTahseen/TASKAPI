@@ -2,13 +2,39 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional
+import sqlite3 as sq
 
 class TaskCreate(BaseModel):
     title: str
 
 
 app = FastAPI()
+
+
+connection = sq.connect("tasks.db")
+cursor = connection.cursor()
+cursor.execute(""" 
+        CREATE TABLE IF NOT EXISTS tasks(
+               id INTEGER PRIMARY KEY,
+               title TEXT ,
+               done BOOLEAN
+               );
+""")
+connection.commit()
+
+cursor.execute("SELECT COUNT(*) FROM tasks;")
+count = cursor.fetchone()[0]
+
 tasks = [{"id" : 1, "title" : "studying quantum mechanics", "done" : False}, {"id" : 2, "title" : "playing football", "done" : False}, {"id" : 3, "title" : "watching my favourite movie", "done" : False}]
+
+if (count == 0):
+    for t in tasks :
+        cursor.execute("""INSERT INTO tasks(title , done)
+                    VALUES 
+                       (? , ?)
+                    """ , (t["title"] , t["done"]))
+    connection.commit()
+
 
 @app.get("/")
 def root():
@@ -19,7 +45,9 @@ def health():
     return { "status": "ok" }
 
 @app.get("/tasks",description="Retrieve all tasks")
-def get_tasks():
+def get_tasks(done : Optional[bool] = None):
+    if (done != None):
+        return [task for task in tasks if task["done"] == done]
     return tasks
 
 @app.get("/tasks/{id}")
