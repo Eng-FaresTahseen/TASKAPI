@@ -25,10 +25,22 @@ connection.commit()
 cursor.execute("SELECT COUNT(*) FROM tasks;")
 count = cursor.fetchone()[0]
 
-tasks = [{"id" : 1, "title" : "studying quantum mechanics", "done" : False}, {"id" : 2, "title" : "playing football", "done" : False}, {"id" : 3, "title" : "watching my favourite movie", "done" : False}]
+TASKS = [{"id" : 1, "title" : "studying quantum mechanics", "done" : False}, {"id" : 2, "title" : "playing football", "done" : False}, {"id" : 3, "title" : "watching my favourite movie", "done" : False}]
+
+def fix_output_format(rows):
+    tasks = [
+                {
+    
+                "id" : row[0],
+                "title" : row[1],
+                "done" : row[2]
+                } for row in rows
+            ]
+    return tasks
+
 
 if (count == 0):
-    for t in tasks :
+    for t in TASKS :
         cursor.execute("""INSERT INTO tasks(title , done)
                     VALUES 
                        (? , ?)
@@ -47,14 +59,20 @@ def health():
 @app.get("/tasks",description="Retrieve all tasks")
 def get_tasks(done : Optional[bool] = None):
     if (done != None):
-        return [task for task in tasks if task["done"] == done]
+        cursor.execute("SELECT * FROM tasks WHERE done = ?;" , (done,))
+    else:
+        cursor.execute("SELECT * FROM tasks;")
+    rows = cursor.fetchall()
+    tasks = fix_output_format(rows)
     return tasks
 
 @app.get("/tasks/{id}")
 def get_task(id:int):
-    for item in tasks :
-        if (item["id"] == id):
-            return item
+    cursor.execute("SELECT * FROM tasks WHERE id = ?" , (id , ))
+    row = cursor.fetchone()
+    if (row) :
+        tasks = fix_output_format([row])[0]
+        return tasks
     return JSONResponse(
     status_code=404,
     content={
