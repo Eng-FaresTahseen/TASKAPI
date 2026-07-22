@@ -11,7 +11,7 @@ class TaskCreate(BaseModel):
 app = FastAPI()
 
 
-connection = sq.connect("tasks.db")
+connection = sq.connect("tasks.db", check_same_thread=False)
 cursor = connection.cursor()
 cursor.execute(""" 
         CREATE TABLE IF NOT EXISTS tasks(
@@ -99,22 +99,45 @@ class TaskUpdate(BaseModel):
 
 @app.put("/tasks/{id}",description="Update task title or completion status")
 def update_task(id:int , task:TaskUpdate):
-    for item in tasks :
-        if item["id"] == id :
-            if task.title is not None:
-                if not task.title.strip():
-                    return JSONResponse(status_code = 400 , content = {"error" : "Empty/invalid body"})
-                item["title"] = task.title
-            if task.done is not None:
-                item["done"] = task.done
-            return item
+    cursor.execute("SELECT * FROM tasks WHERE id = ?" , (id ,))
+    if (cursor.fetchone()):
+        if task.title is not None and not task.title.strip():
+            return JSONResponse(status_code = 400 , content = {"error" : "Empty/invalid body"})
+        elif task.title is not None and task.done is not None :
+            cursor.execute("""
+                        UPDATE tasks
+                        SET title = ? , done = ?
+                        WHERE id = ?
+                        """ , (task.title , task.done , id))
+        elif task.done is not None:
+            cursor.execute("""
+                        UPDATE tasks
+                        SET done = ?
+                        WHERE id = ?
+                        """ , (task.done , id))
+        elif task.title is not None :
+            cursor.execute("""
+                        UPDATE tasks
+                        SET title = ?
+                        WHERE id = ?
+                        """ , (task.title , id))
+        else:
+            return JSONResponse(
+                    status_code=400,
+                    content={"error": "Empty/invalid body"}
+                )
+        connection.commit()
+        cursor.execute("SELECT * FROM tasks WHERE id = ?" , (id,))
+        updated_task = fix_task_format(cursor.fetchone())
+        return updated_task
     return JSONResponse(status_code = 404 , content = {"error" : "Unknown id"})
 
 
 @app.delete("/tasks/{id}" , status_code = 204 , description="Delete a task by id")
 def delete_task(id:int):
-    for  index , item in enumerate(tasks) :
-        if item["id"] == id :
-            tasks.pop(index)
-            return
+    cursor.execute("SELECT * FROM tasks WHERE id = ?" , (id ,))
+    if (cursor.fetchone()):
+        cursor.execute("DELETE FROM tasks WHERE id = ?" , (id ,))
+        connection.commit()
+        return
     return JSONResponse(status_code = 404 , content = {"error" : "Unknown id"})
